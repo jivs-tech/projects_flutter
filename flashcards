@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+import 'dart:math';
+
+void main() => runApp(const RecSysApp());
+
+class RecSysApp extends StatelessWidget {
+  const RecSysApp({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.brown),
+        useMaterial3: true,
+      ),
+      home: const TopicListScreen(),
+    );
+  }
+}
+
+class Topic {
+  String title;
+  String description;
+  int correctCount = 0;
+  int attemptCount = 0;
+
+  Topic({required this.title, required this.description});
+
+  // Simple logic: lower accuracy topics should appear more often
+  double get accuracy => attemptCount == 0 ? 0 : correctCount / attemptCount;
+}
+
+class TopicListScreen extends StatefulWidget {
+  const TopicListScreen({super.key});
+  @override
+  State<TopicListScreen> createState() => _TopicListScreenState();
+}
+
+class _TopicListScreenState extends State<TopicListScreen> {
+  final List<Topic> _topics = [];
+  final TextEditingController _titleCtrl = TextEditingController();
+  final TextEditingController _descCtrl = TextEditingController();
+
+  // THE CONTINUOUS LOOP LOGIC
+  void _runTest() {
+    if (_topics.isEmpty) return;
+
+    // Pick a card (Advanced logic: prefers cards with 0 attempts or low accuracy)
+    _topics.shuffle();
+    final currentTopic = _topics.firstWhere(
+            (t) => t.accuracy < 0.5,
+        orElse: () => _topics[Random().nextInt(_topics.length)]
+    );
+
+    bool revealed = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false, // User MUST click Exit to leave
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text("Cram Mode"),
+              Text("${currentTopic.correctCount}/${currentTopic.attemptCount}",
+                  style: const TextStyle(fontSize: 12, color: Colors.green)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text("Define this:", style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 8),
+              Text(currentTopic.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              const Divider(height: 30),
+              if (revealed)
+                Text(currentTopic.description, style: const TextStyle(fontSize: 16))
+              else
+                Container(
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: Colors.orange[200],
+                      borderRadius: BorderRadius.circular(8)
+                  ),
+                  child: const Text("???", style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+            ],
+          ),
+          actionsAlignment: MainAxisAlignment.spaceBetween,
+          actions: [
+            // EXIT BUTTON
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("Exit", style: TextStyle(color: Colors.red)),
+            ),
+
+            if (!revealed)
+              ElevatedButton(
+                onPressed: () => setDialogState(() => revealed = true),
+                child: const Text("Reveal"),
+              )
+            else ...[
+              // WRONG BUTTON
+              IconButton(
+                icon: const Icon(Icons.thumb_down_alt_outlined, color: Colors.orange),
+                onPressed: () {
+                  setState(() => currentTopic.attemptCount++);
+                  Navigator.pop(context);
+                  _runTest(); // CALL SELF AGAIN FOR CONTINUOUS LOOP
+                },
+              ),
+              // RIGHT BUTTON
+              IconButton(
+                icon: const Icon(Icons.thumb_up_alt, color: Colors.green),
+                onPressed: () {
+                  setState(() {
+                    currentTopic.attemptCount++;
+                    currentTopic.correctCount++;
+                  });
+                  Navigator.pop(context);
+                  _runTest(); // CALL SELF AGAIN FOR CONTINUOUS LOOP
+                },
+              ),
+            ]
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("RecSys Flashcards"), centerTitle: true),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                TextField(controller: _titleCtrl, decoration: const InputDecoration(hintText: "Topic")),
+                TextField(controller: _descCtrl, decoration: const InputDecoration(hintText: "Definition")),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    if (_titleCtrl.text.isNotEmpty) {
+                      setState(() => _topics.add(Topic(title: _titleCtrl.text, description: _descCtrl.text)));
+                      _titleCtrl.clear(); _descCtrl.clear();
+                    }
+                  },
+                  icon: const Icon(Icons.add),
+                  label: const Text("Add Card"),
+                ),
+              ],
+            ),
+          ),
+          const Divider(),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _topics.length,
+              itemBuilder: (context, i) => ListTile(
+                title: Text(_topics[i].title),
+                trailing: Text("Acc: ${(100 * _topics[i].accuracy).toStringAsFixed(0)}%"),
+                onLongPress: () => setState(() => _topics.removeAt(i)),
+              ),
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _runTest,
+        label: const Text("Start Continuous Test"),
+        icon: const Icon(Icons.repeat),
+      ),
+    );
+  }
+}
