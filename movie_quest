@@ -1,0 +1,602 @@
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const MovieQuestApp());
+}
+
+// --- 1. DATA MODEL (The "Quest" Entity) ---
+class Movie {
+  final String title;
+  bool isWatched;
+  bool isFavorite;
+  int xpReward;
+  double rating;
+  int durationMinutes; // Time spent on the movie quest
+
+  Movie({
+    required this.title,
+    this.isWatched = false,
+    this.isFavorite = false,
+    this.xpReward = 150,
+    this.rating = 0,
+    this.durationMinutes = 120, // Default duration
+  });
+}
+
+// --- 2. AESTHETIC PAPER & LAVENDER THEME ---
+class PaperQuestTheme {
+  static const Color primaryPurple = Color(0xFF9575CD);
+  static const Color deepInk = Color(0xFF4A148C);
+  static const Color paperBg = Color(0xFFFCF8E8); // Warm paper/parchment color
+  static const Color pencilLavender = Color(0xFFB39DDB);
+  static const Color accentGold = Color(0xFFFFD700);
+
+  static ThemeData get theme => ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: primaryPurple,
+      primary: deepInk,
+      secondary: pencilLavender,
+      surface: paperBg,
+    ),
+    scaffoldBackgroundColor: Colors.transparent,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      centerTitle: true,
+      elevation: 0,
+      titleTextStyle: TextStyle(
+        color: deepInk,
+        fontSize: 30,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1,
+        fontFamily: 'Georgia', // Serifs feel more like paper
+      ),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 2,
+      shadowColor: Colors.black12,
+      shape: RoundedRectangleBorder(
+        // Imperfect look: slight variation in radii
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(12),
+          topRight: Radius.circular(30),
+          bottomLeft: Radius.circular(25),
+          bottomRight: Radius.circular(15),
+        ),
+        side: BorderSide(color: deepInk.withOpacity(0.4), width: 1.5),
+      ),
+      color: Colors.white,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white.withValues(alpha: 0.8),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: const BorderSide(color: deepInk, width: 2),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(18),
+        borderSide: const BorderSide(color: deepInk, width: 2.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+    ),
+  );
+}
+
+// --- 3. GLOBAL STATE ---
+List<Movie> database = [
+  Movie(title: "Inception", xpReward: 200, durationMinutes: 148),
+  Movie(title: "The Matrix", xpReward: 150, durationMinutes: 136),
+  Movie(title: "Interstellar", xpReward: 250, durationMinutes: 169),
+  Movie(title: "Spirited Away", xpReward: 180, durationMinutes: 125),
+  Movie(title: "The Dark Knight", xpReward: 200, durationMinutes: 152),
+  Movie(title: "Pulp Fiction", xpReward: 120, durationMinutes: 154),
+  Movie(title: "Dune", xpReward: 300, durationMinutes: 155),
+  Movie(title: "Blade Runner 2049", xpReward: 220, durationMinutes: 164),
+];
+
+List<Movie> myQuests = [];
+
+class MovieQuestApp extends StatelessWidget {
+  const MovieQuestApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Paper Quest',
+      theme: PaperQuestTheme.theme,
+      home: const DashboardPage(),
+    );
+  }
+}
+
+// --- AESTHETIC PAPER BACKGROUND ---
+class PaperBackground extends StatelessWidget {
+  final Widget child;
+  const PaperBackground({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: PaperQuestTheme.paperBg,
+      child: Stack(
+        children: [
+          // Hand-drawn "imperfect" grid/pattern
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.05,
+              child: CustomPaint(
+                painter: SketchyGridPainter(),
+              ),
+            ),
+          ),
+          // Sketchy lavender blobs
+          Positioned(
+            top: -50,
+            right: -30,
+            child: Transform.rotate(
+              angle: 0.2,
+              child: Container(
+                width: 250,
+                height: 250,
+                decoration: BoxDecoration(
+                  color: PaperQuestTheme.pencilLavender.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(80),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class SketchyGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.black
+      ..strokeWidth = 1.0;
+
+    for (double i = 0; i < size.width; i += 30) {
+      canvas.drawLine(Offset(i, 0), Offset(i + 2, size.height), paint);
+    }
+    for (double j = 0; j < size.height; j += 30) {
+      canvas.drawLine(Offset(0, j), Offset(size.width, j + 1), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+// --- 4. DASHBOARD (Quest Hub) ---
+class DashboardPage extends StatefulWidget {
+  const DashboardPage({super.key});
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  final TextEditingController _searchController = TextEditingController();
+
+  void _addQuest(String title) {
+    if (title.isEmpty) return;
+    try {
+      final m = database.firstWhere((m) => m.title.toLowerCase() == title.toLowerCase());
+      if (!myQuests.contains(m)) {
+        setState(() => myQuests.add(m));
+        _showGameToast("QUEST LOGGED: ${m.title}", Icons.edit_note);
+      } else {
+        _showGameToast("ALREADY IN LOG", Icons.info);
+      }
+    } catch (e) {
+      _showGameToast("QUEST NOT FOUND", Icons.search_off);
+    }
+    _searchController.clear();
+  }
+
+  void _showGameToast(String msg, IconData icon) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        content: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: PaperQuestTheme.deepInk,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white24, width: 2),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(child: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Calculate Dynamic Journal Status
+    int watchedCount = myQuests.where((m) => m.isWatched).length;
+    int totalCount = myQuests.length;
+    double progress = totalCount == 0 ? 0.0 : watchedCount / totalCount;
+
+    return PaperBackground(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text("THE QUESTS"),
+          leading: IconButton(
+            icon: const Icon(Icons.history_toggle_off, color: PaperQuestTheme.deepInk, size: 30),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (c) => const TimelinePage())).then((_) => setState(() {})),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: IconButton(
+                icon: const Icon(Icons.menu_book, color: PaperQuestTheme.deepInk, size: 30),
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (c) => const QuestLogPage())).then((_) => setState(() {})),
+              ),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // USER HUD - Dynamic look
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: PaperQuestTheme.deepInk, width: 2),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(8),
+                    topRight: Radius.circular(20),
+                    bottomLeft: Radius.circular(15),
+                    bottomRight: Radius.circular(5),
+                  ),
+                  boxShadow: const [BoxShadow(color: Colors.black12, offset: Offset(4, 4))],
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.auto_stories, color: PaperQuestTheme.deepInk, size: 40),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            totalCount == 0 
+                                ? "NO ACTIVE QUESTS" 
+                                : "JOURNAL: $watchedCount / $totalCount FINISHED", 
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: PaperQuestTheme.deepInk)
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            height: 12,
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade200,
+                              border: Border.all(color: PaperQuestTheme.deepInk, width: 1),
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 500),
+                                width: (MediaQuery.of(context).size.width - 120) * progress,
+                                color: PaperQuestTheme.pencilLavender,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: "Write a quest title...",
+                  prefixIcon: const Icon(Icons.create, color: PaperQuestTheme.deepInk),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.add_box, color: PaperQuestTheme.deepInk, size: 35),
+                    onPressed: () => _addQuest(_searchController.text),
+                  ),
+                ),
+                onSubmitted: _addQuest,
+              ),
+            ),
+
+            const Padding(
+              padding: EdgeInsets.only(top: 25, bottom: 10),
+              child: Text(
+                "SCRIPTS TO ACQUIRE",
+                style: TextStyle(letterSpacing: 2, fontSize: 13, fontWeight: FontWeight.bold, color: PaperQuestTheme.deepInk),
+              ),
+            ),
+
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemCount: database.length,
+                itemBuilder: (context, index) {
+                  final m = database[index];
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        title: Text(m.title, style: const TextStyle(fontWeight: FontWeight.w800, color: PaperQuestTheme.deepInk)),
+                        subtitle: Text("+${m.xpReward} Ink Points | ${m.durationMinutes}m", style: const TextStyle(color: PaperQuestTheme.pencilLavender, fontWeight: FontWeight.bold)),
+                        trailing: const Icon(Icons.arrow_right_alt, color: PaperQuestTheme.deepInk),
+                        onTap: () => _addQuest(m.title),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// --- 5. QUEST LOG (Watchlist) ---
+class QuestLogPage extends StatefulWidget {
+  const QuestLogPage({super.key});
+
+  @override
+  State<QuestLogPage> createState() => _QuestLogPageState();
+}
+
+class _QuestLogPageState extends State<QuestLogPage> {
+  @override
+  Widget build(BuildContext context) {
+    return PaperBackground(
+      child: Scaffold(
+        appBar: AppBar(title: const Text("MY LOGBOOK")),
+        body: myQuests.isEmpty 
+          ? const Center(child: Text("EMPTY PAGES...", style: TextStyle(fontWeight: FontWeight.bold, color: PaperQuestTheme.deepInk, letterSpacing: 2)))
+          : ListView.builder(
+              padding: const EdgeInsets.all(20),
+              itemCount: myQuests.length,
+              itemBuilder: (context, index) {
+                final movie = myQuests[index];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 20),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(movie.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: PaperQuestTheme.deepInk)),
+                              ),
+                              IconButton(
+                                icon: Icon(movie.isFavorite ? Icons.star : Icons.star_border, color: PaperQuestTheme.accentGold),
+                                onPressed: () => setState(() => movie.isFavorite = !movie.isFavorite),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 30, color: PaperQuestTheme.pencilLavender),
+                          Row(
+                            children: [
+                              _PaperToggle(
+                                label: "ARCHIVED",
+                                isActive: movie.isWatched,
+                                color: Colors.blueGrey,
+                                onTap: () => setState(() => movie.isWatched = true),
+                              ),
+                              const SizedBox(width: 10),
+                              _PaperToggle(
+                                label: "READING",
+                                isActive: !movie.isWatched,
+                                color: PaperQuestTheme.deepInk,
+                                onTap: () => setState(() => movie.isWatched = false),
+                              ),
+                            ],
+                          ),
+                          if (movie.isWatched) ...[
+                            const SizedBox(height: 20),
+                            const Text("QUALITY SCORE", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54)),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: List.generate(5, (s) => IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                icon: Icon(s < movie.rating ? Icons.circle : Icons.circle_outlined, color: PaperQuestTheme.deepInk, size: 20),
+                                onPressed: () => setState(() => movie.rating = s + 1.0),
+                              )),
+                            )
+                          ],
+                          const SizedBox(height: 15),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton.icon(
+                              onPressed: () => setState(() => myQuests.remove(movie)),
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              label: const Text("TEAR PAGE"),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.redAccent,
+                                textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+      ),
+    );
+  }
+}
+
+// --- 6. TIMELINE PAGE (Time Spent Feature) ---
+class TimelinePage extends StatelessWidget {
+  const TimelinePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final watchedMovies = myQuests.where((m) => m.isWatched).toList();
+    final totalMinutes = watchedMovies.fold<int>(0, (sum, m) => sum + m.durationMinutes);
+    final totalXP = watchedMovies.fold<int>(0, (sum, m) => sum + m.xpReward);
+
+    return PaperBackground(
+      child: Scaffold(
+        appBar: AppBar(title: const Text("QUEST TIMELINE")),
+        body: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            children: [
+              // Summary Table
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: PaperQuestTheme.deepInk, width: 2),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Column(
+                  children: [
+                    const Text("TOTAL PROGRESS", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: PaperQuestTheme.deepInk)),
+                    const Divider(color: PaperQuestTheme.pencilLavender),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _StatBox(label: "TIME SPENT", value: "${totalMinutes}m"),
+                        _StatBox(label: "INK EARNED", value: "$totalXP XP"),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 30),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text("COMPLETED ENTRIES", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: PaperQuestTheme.deepInk)),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: watchedMovies.isEmpty
+                    ? const Center(child: Text("No finished quests yet...", style: TextStyle(fontStyle: FontStyle.italic)))
+                    : ListView.builder(
+                        itemCount: watchedMovies.length,
+                        itemBuilder: (context, index) {
+                          final m = watchedMovies[index];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(15),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              border: Border.all(color: PaperQuestTheme.pencilLavender, width: 1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.check_circle_outline, color: Colors.green),
+                                const SizedBox(width: 15),
+                                Expanded(
+                                  child: Text(m.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text("${m.durationMinutes}m", style: const TextStyle(fontWeight: FontWeight.w900, color: PaperQuestTheme.deepInk)),
+                                    Text("+${m.xpReward} XP", style: const TextStyle(fontSize: 12, color: PaperQuestTheme.pencilLavender)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- REUSABLE PAPER WIDGETS ---
+
+class _StatBox extends StatelessWidget {
+  final String label;
+  final String value;
+  const _StatBox({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54)),
+        Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: PaperQuestTheme.deepInk)),
+      ],
+    );
+  }
+}
+
+class _PaperToggle extends StatelessWidget {
+  final String label;
+  final bool isActive;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _PaperToggle({required this.label, required this.isActive, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isActive ? color : Colors.white,
+            border: Border.all(color: color, width: 2),
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isActive ? [] : [const BoxShadow(color: Colors.black12, offset: Offset(2, 2))],
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: isActive ? Colors.white : color,
+                fontWeight: FontWeight.w900,
+                fontSize: 11,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
