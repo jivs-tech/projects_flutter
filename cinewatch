@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'models/movie.dart';
+import 'theme/paper_theme.dart';
+import 'pages/dashboard_page.dart';
+import 'pages/auth_page.dart';
+
+void main() {
+  runApp(const MovieQuestApp());
+}
+
+class MovieQuestApp extends StatefulWidget {
+  const MovieQuestApp({super.key});
+
+  @override
+  State<MovieQuestApp> createState() => _MovieQuestAppState();
+}
+
+class _MovieQuestAppState extends State<MovieQuestApp> {
+  bool _isLoggedIn = false;
+
+  final List<Movie> _fullDatabase = [
+    Movie(title: "Inception", genre: "Action", year: 2010, xpReward: 200, durationMinutes: 148),
+    Movie(title: "The Matrix", genre: "Action", year: 1999, xpReward: 150, durationMinutes: 136),
+    Movie(title: "Interstellar", genre: "Drama", year: 2014, xpReward: 250, durationMinutes: 169),
+    Movie(title: "Spirited Away", genre: "Animation", year: 2001, xpReward: 180, durationMinutes: 125),
+    Movie(title: "The Dark Knight", genre: "Action", year: 2008, xpReward: 200, durationMinutes: 152),
+    Movie(title: "Pulp Fiction", genre: "Comedy", year: 1994, xpReward: 120, durationMinutes: 154),
+    Movie(title: "Dune", genre: "Action", year: 2021, xpReward: 300, durationMinutes: 155),
+    Movie(title: "Blade Runner 2049", genre: "Action", year: 2017, xpReward: 220, durationMinutes: 164),
+    Movie(title: "The Godfather", genre: "Drama", year: 1972, xpReward: 300, durationMinutes: 175),
+    Movie(title: "The Shawshank Redemption", genre: "Drama", year: 1994, xpReward: 250, durationMinutes: 142),
+    Movie(title: "Fight Club", genre: "Drama", year: 1999, xpReward: 200, durationMinutes: 139),
+    Movie(title: "The Silence of the Lambs", genre: "Horror", year: 1991, xpReward: 180, durationMinutes: 118),
+    Movie(title: "Seven", genre: "Horror", year: 1995, xpReward: 190, durationMinutes: 127),
+    Movie(title: "Superbad", genre: "Comedy", year: 2007, xpReward: 100, durationMinutes: 113),
+    Movie(title: "The Hangover", genre: "Comedy", year: 2009, xpReward: 110, durationMinutes: 100),
+    Movie(title: "Get Out", genre: "Horror", year: 2017, xpReward: 150, durationMinutes: 104),
+    Movie(title: "Hereditary", genre: "Horror", year: 2018, xpReward: 200, durationMinutes: 127),
+    Movie(title: "Avengers: Endgame", genre: "Action", year: 2019, xpReward: 250, durationMinutes: 181),
+    Movie(title: "Parasite", genre: "Drama", year: 2019, xpReward: 220, durationMinutes: 132),
+    Movie(title: "Whiplash", genre: "Drama", year: 2014, xpReward: 180, durationMinutes: 107),
+    Movie(title: "Spider-Man: Into the Spider-Verse", genre: "Animation", year: 2018, xpReward: 150, durationMinutes: 117),
+    Movie(title: "The Lion King", genre: "Animation", year: 1994, xpReward: 100, durationMinutes: 88),
+    Movie(title: "Alien", genre: "Horror", year: 1979, xpReward: 200, durationMinutes: 117),
+    Movie(title: "The Exorcist", genre: "Horror", year: 1973, xpReward: 210, durationMinutes: 122),
+    Movie(title: "Step Brothers", genre: "Comedy", year: 2008, xpReward: 90, durationMinutes: 98),
+    Movie(title: "John Wick", genre: "Action", year: 2014, xpReward: 160, durationMinutes: 101),
+    Movie(title: "Gladiator", genre: "Action", year: 2000, xpReward: 200, durationMinutes: 155),
+    Movie(title: "Memento", genre: "Horror", year: 2000, xpReward: 220, durationMinutes: 113),
+    Movie(title: "1917", genre: "Action", year: 2019, xpReward: 230, durationMinutes: 119),
+    Movie(title: "The Wolf of Wall Street", genre: "Comedy", year: 2013, xpReward: 180, durationMinutes: 180),
+    Movie(title: "Coco", genre: "Animation", year: 2017, xpReward: 140, durationMinutes: 105),
+    Movie(title: "Toy Story", genre: "Animation", year: 1995, xpReward: 120, durationMinutes: 81),
+    Movie(title: "Deadpool", genre: "Comedy", year: 2016, xpReward: 130, durationMinutes: 108),
+    Movie(title: "A Nightmare on Elm Street", genre: "Horror", year: 1984, xpReward: 160, durationMinutes: 91),
+    Movie(title: "Scream", genre: "Horror", year: 1996, xpReward: 150, durationMinutes: 111),
+    Movie(title: "The Shining", genre: "Horror", year: 1980, xpReward: 250, durationMinutes: 146),
+    Movie(title: "Everything Everywhere All At Once", genre: "Action", year: 2022, xpReward: 280, durationMinutes: 139),
+    Movie(title: "Top Gun: Maverick", genre: "Action", year: 2022, xpReward: 200, durationMinutes: 130),
+    Movie(title: "Goodfellas", genre: "Drama", year: 1990, xpReward: 240, durationMinutes: 145),
+    Movie(title: "Seven Samurai", genre: "Action", year: 1954, xpReward: 350, durationMinutes: 207),
+    Movie(title: "Schindler's List", genre: "Drama", year: 1993, xpReward: 400, durationMinutes: 195),
+    Movie(title: "Citizen Kane", genre: "Drama", year: 1941, xpReward: 300, durationMinutes: 119),
+    Movie(title: "Psycho", genre: "Horror", year: 1960, xpReward: 250, durationMinutes: 109),
+    Movie(title: "The Truman Show", genre: "Comedy", year: 1998, xpReward: 150, durationMinutes: 103),
+    Movie(title: "Hot Fuzz", genre: "Comedy", year: 2007, xpReward: 140, durationMinutes: 121),
+    Movie(title: "Ratatouille", genre: "Animation", year: 2007, xpReward: 130, durationMinutes: 111),
+    Movie(title: "The Big Lebowski", genre: "Comedy", year: 1998, xpReward: 160, durationMinutes: 117),
+    Movie(title: "Arrival", genre: "Drama", year: 2016, xpReward: 200, durationMinutes: 116),
+    Movie(title: "Mad Max: Fury Road", genre: "Action", year: 2015, xpReward: 240, durationMinutes: 120),
+    Movie(title: "Joker", genre: "Drama", year: 2019, xpReward: 210, durationMinutes: 122),
+  ];
+
+  final List<Movie> _myQuests = [];
+
+  void _onLogin() {
+    setState(() {
+      _isLoggedIn = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'CINEWATCH',
+      theme: PaperQuestTheme.theme,
+      home: _isLoggedIn 
+          ? DashboardPage(database: _fullDatabase, myQuests: _myQuests)
+          : AuthPage(onLogin: _onLogin),
+    );
+  }
+}
